@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WatchTogether 🎬</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gun/0.2020.1235/gun.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0d0d14;
+    --surface: #16161f;
+    --surface2: #1e1e2e;
+    --border: #2a2a3d;
+    --accent: #e040a0;
+    --accent2: #7c3aed;
+    --text: #f0f0ff;
+    --text-muted: #8888aa;
+    --player-bg: #000;
+    --radius: 12px;
+    --glow: 0 0 30px rgba(224, 64, 160, 0.18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Header ── */
+  header {
+    width: 100%;
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .logo {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo span { color: var(--accent); }
+  .room-badge {
+    font-size: 0.78rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 14px;
+    color: var(--text-muted);
+    display: none;
+    align-items: center;
+    gap: 6px;
+  }
+  .room-badge .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #4caf50;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Landing / Join Screen ── */
+  #landing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 40px 20px;
+    text-align: center;
+    min-height: calc(100vh - 64px);
+  }
+  .heart-icon {
+    font-size: 3.5rem;
+    margin-bottom: 18px;
+    animation: heartbeat 1.8s ease-in-out infinite;
+  }
+  @keyframes heartbeat {
+    0%,100% { transform: scale(1); }
+    14% { transform: scale(1.15); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.08); }
+  }
+  #landing h1 {
+    font-size: clamp(1.8rem, 5vw, 2.8rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 10px;
+  }
+  #landing h1 em { font-style: normal; color: var(--accent); }
+  #landing p.sub {
+    color: var(--text-muted);
+    font-size: 1rem;
+    margin-bottom: 40px;
+    max-width: 400px;
+    line-height: 1.6;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: var(--glow);
+  }
+  .card h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 18px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 0.78rem;
+  }
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  input[type="text"], input[type="url"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 12px 14px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--text-muted); }
+
+  .btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 12px 20px;
+    width: 100%;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.secondary {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .divider {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    margin: 14px 0;
+    position: relative;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 40%;
+    height: 1px;
+    background: var(--border);
+  }
+  .divider::before { left: 0; }
+  .divider::after { right: 0; }
+
+  /* ── Player Screen ── */
+  #player-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 20px;
+    max-width: 1000px;
+    gap: 16px;
+  }
+
+  .video-wrapper {
+    width: 100%;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #000;
+    border: 1px solid var(--border);
+    position: relative;
+  }
+  video {
+    width: 100%;
+    display: block;
+    max-height: 56vw;
+    background: #000;
+  }
+
+  /* ── URL Input Bar ── */
+  .url-bar {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+  .url-bar input { flex: 1; }
+  .url-bar button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0 18px;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+  }
+  .url-bar button:hover { opacity: 0.85; }
+
+  /* ── Controls ── */
+  .controls-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .time-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
+    text-align: center;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  input[type="range"].volume-slider { max-width: 80px; height: 3px; }
+
+  .buttons-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 8px 14px;
+    font-family: inherit;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .ctrl-btn:hover { background: var(--border); }
+  .ctrl-btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    padding: 8px 22px;
+    font-size: 1rem;
+  }
+  .ctrl-btn.primary:hover { opacity: 0.9; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .spacer { flex: 1; }
+  .vol-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  /* ── Sync Status ── */
+  .sync-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+  .sync-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #555;
+    flex-shrink: 0;
+  }
+  .sync-dot.synced { background: #4caf50; box-shadow: 0 0 6px #4caf5088; }
+  .sync-dot.syncing { background: #ff9800; animation: pulse 1s infinite; }
+  #sync-msg { flex: 1; }
+  #partner-status { margin-left: auto; color: var(--text-muted); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.88rem;
+    color: var(--text);
+    box-shadow: 0 8px 32px #0008;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 9999;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── Help text ── */
+  .help {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    text-align: center;
+    max-width: 480px;
+  }
+  .help a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 16px; }
+    #player-screen { padding: 12px; }
+    .buttons-row { gap: 6px; }
+    .ctrl-btn { font-size: 0.8rem; padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎬 Watch<span>Together</span></div>
+  <div class="room-badge" id="room-badge">
+    <span class="dot"></span>
+    <span id="room-badge-text">Room: —</span>
+  </div>
+</header>
+
+<!-- LANDING -->
+<div id="landing">
+  <div class="heart-icon">💑</div>
+  <h1>Watch movies <em>together</em>,<br>wherever you are.</h1>
+  <p class="sub">Host a room, share the code, load any video — play, pause, and skip in perfect sync.</p>
+
+  <div class="card">
+    <h2>Create a Room</h2>
+    <div class="input-group">
+      <input type="text" id="create-name" placeholder="Your name (e.g. Rahul)" maxlength="20">
+    </div>
+    <button class="btn" onclick="createRoom()">✨ Create Room</button>
+
+    <div class="divider">or join existing</div>
+
+    <h2>Join a Room</h2>
+    <div class="input-group">
+      <input type="text" id="join-name" placeholder="Your name (e.g. Priya)" maxlength="20">
+      <input type="text" id="join-code" placeholder="Room code (e.g. MOON-42)" maxlength="12" style="text-transform:uppercase">
+    </div>
+    <button class="btn secondary" onclick="joinRoom()">🔗 Join Room</button>
+  </div>
+
+  <p class="help" style="margin-top:20px">
+    Free forever · No sign-up · Works with Google Drive, Dropbox, or any direct video link<br>
+    <a href="#" onclick="showHelp()">How to get a Google Drive video link ↗</a>
+  </p>
+</div>
+
+<!-- PLAYER SCREEN -->
+<div id="player-screen">
+  <div class="url-bar">
+    <input type="url" id="video-url" placeholder="Paste video URL (Google Drive direct link, Dropbox, etc.)">
+    <button onclick="loadVideo()">▶ Load</button>
+  </div>
+
+  <div class="video-wrapper">
+    <video id="vid" preload="metadata"></video>
+  </div>
+
+  <div class="controls-panel">
+    <div class="progress-row">
+      <span class="time-label" id="cur-time">0:00</span>
+      <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1">
+      <span class="time-label" id="dur-time">0:00</span>
+    </div>
+    <div class="buttons-row">
+      <button class="ctrl-btn" onclick="skip(-10)">⏪ 10s</button>
+      <button class="ctrl-btn primary" id="play-btn" onclick="togglePlay()">▶ Play</button>
+      <button class="ctrl-btn" onclick="skip(10)">10s ⏩</button>
+      <div class="spacer"></div>
+      <div class="vol-row">
+        🔊
+        <input type="range" class="volume-slider" id="vol-bar" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
+      </div>
+      <button class="ctrl-btn" onclick="copyRoomCode()" title="Share room code">📋 Share</button>
+    </div>
+  </div>
+
+  <div class="sync-bar">
+    <span class="sync-dot" id="sync-dot"></span>
+    <span id="sync-msg">Connecting…</span>
+    <span id="partner-status"></span>
+  </div>
+
+  <p class="help">
+    🔒 Video never leaves your device — only playback position & play/pause are synced.<br>
+    💡 <strong>Google Drive tip:</strong> Use <a href="#" onclick="showHelp()">this guide</a> to get a direct link.
+  </p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let db, roomRef;
+let myName = '';
+let roomCode = '';
+let isHost = false;
+let isSyncing = false; // prevents echo-loops
+let partnerOnline = false;
+const vid = document.getElementById('vid');
+
+// ─── Gun.js relay peers (free public relays) ─────────────
+const GUN_PEERS = [
+  'https://gun-manhattan.herokuapp.com/gun',
+  'https://gun-us.herokuapp.com/gun',
+];
+
+function initGun() {
+  db = Gun(GUN_PEERS);
+}
+
+// ─── Utility ─────────────────────────────────────────────
+function fmt(s) {
+  if (isNaN(s) || !isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60).toString().padStart(2, '0');
+  return `${m}:${sec}`;
+}
+function rand4() {
+  const words = ['MOON','STAR','ROSE','KISS','LOVE','FILM','DUSK','DAWN','IRIS','NOVA'];
+  const w = words[Math.floor(Math.random()*words.length)];
+  const n = Math.floor(Math.random()*90)+10;
+  return `${w}-${n}`;
+}
+function showToast(msg, dur=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+function setSyncStatus(state, msg) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + state;
+  document.getElementById('sync-msg').textContent = msg;
+}
+
+// ─── Room creation / joining ──────────────────────────────
+function createRoom() {
+  const name = document.getElementById('create-name').value.trim();
+  if (!name) { showToast('Please enter your name'); return; }
+  myName = name;
+  isHost = true;
+  roomCode = rand4();
+  enterRoom();
+}
+function joinRoom() {
+  const name = document.getElementById('join-name').value.trim();
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if (!name) { showToast('Please enter your name'); return; }
+  if (!code) { showToast('Please enter a room code'); return; }
+  myName = name;
+  isHost = false;
+  roomCode = code;
+  enterRoom();
+}
+
+function enterRoom() {
+  initGun();
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('player-screen').style.display = 'flex';
+  const badge = document.getElementById('room-badge');
+  badge.style.display = 'flex';
+  document.getElementById('room-badge-text').textContent = `Room: ${roomCode}`;
+  setSyncStatus('syncing', 'Connecting to room…');
+
+  roomRef = db.get('watchtogether_v3_' + roomCode);
+
+  // Announce presence
+  roomRef.get('presence').get(myName).put({ online: true, ts: Date.now() });
+
+  // Listen for state changes from partner
+  roomRef.get('state').on((data) => {
+    if (!data || data.by === myName) return; // ignore own broadcasts
+    isSyncing = true;
+
+    const delta = Math.abs(vid.currentTime - data.currentTime);
+    if (delta > 1.5) {
+      vid.currentTime = data.currentTime;
+    }
+    if (data.playing && vid.paused) {
+      vid.play().catch(()=>{});
+      updatePlayBtn(false);
+    } else if (!data.playing && !vid.paused) {
+      vid.pause();
+      updatePlayBtn(true);
+    }
+    setSyncStatus('synced', `Synced with ${data.by}`);
+    setTimeout(() => { isSyncing = false; }, 300);
+  });
+
+  // Listen for video URL changes
+  roomRef.get('videoUrl').on((url) => {
+    if (!url) return;
+    const current = vid.src;
+    if (current !== url) {
+      vid.src = url;
+      document.getElementById('video-url').value = url;
+      vid.load();
+      showToast('🎬 Video loaded by partner!');
+    }
+  });
+
+  // Listen for partner presence
+  roomRef.get('presence').on((data) => {
+    if (!data) return;
+    const names = Object.keys(data).filter(k => k !== '_' && k !== myName);
+    const someOnline = names.some(n => data[n] && data[n].online);
+    partnerOnline = someOnline;
+    const partnerEl = document.getElementById('partner-status');
+    if (someOnline) {
+      const who = names.find(n => data[n] && data[n].online);
+      partnerEl.textContent = `💚 ${who} is here`;
+      setSyncStatus('synced', 'Connected — watching together ❤️');
+    } else {
+      partnerEl.textContent = `💔 Partner not yet joined`;
+      setSyncStatus('syncing', 'Waiting for partner…');
+    }
+  });
+
+  if (isHost) {
+    showToast(`Room created! Code: ${roomCode}`, 5000);
+    setTimeout(() => {
+      if (confirm(`Share this room code with your partner:\n\n${roomCode}\n\nCopy to clipboard?`)) {
+        navigator.clipboard.writeText(roomCode).then(() => showToast('Room code copied! ✅'));
+      }
+    }, 500);
+  } else {
+    showToast(`Joined room ${roomCode}!`);
+  }
+}
+
+// ─── Video Controls ───────────────────────────────────────
+function broadcastState(playing) {
+  if (!roomRef || isSyncing) return;
+  roomRef.get('state').put({
+    currentTime: vid.currentTime,
+    playing: playing,
+    by: myName,
+    ts: Date.now()
+  });
+}
+
+function togglePlay() {
+  if (vid.paused) {
+    vid.play().then(() => {
+      updatePlayBtn(false);
+      broadcastState(true);
+    }).catch(() => showToast('Load a video first!'));
+  } else {
+    vid.pause();
+    updatePlayBtn(true);
+    broadcastState(false);
+  }
+}
+function updatePlayBtn(paused) {
+  document.getElementById('play-btn').textContent = paused ? '▶ Play' : '⏸ Pause';
+}
+function skip(sec) {
+  vid.currentTime = Math.max(0, vid.currentTime + sec);
+  broadcastState(!vid.paused);
+  setSyncStatus('syncing', 'Syncing skip…');
+}
+function setVolume(v) {
+  vid.volume = v;
+}
+function loadVideo() {
+  let url = document.getElementById('video-url').value.trim();
+  // Convert Google Drive share link → direct download
+  const gdMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (gdMatch) {
+    url = `https://drive.google.com/uc?export=download&id=${gdMatch[1]}`;
+    document.getElementById('video-url').value = url;
+    showToast('📁 Google Drive link converted!');
+  }
+  if (!url) { showToast('Paste a video URL first'); return; }
+  vid.src = url;
+  vid.load();
+  // Broadcast URL so partner loads same video
+  if (roomRef) roomRef.get('videoUrl').put(url);
+  showToast('🎬 Video loading…');
+}
+function copyRoomCode() {
+  navigator.clipboard.writeText(roomCode).then(() => showToast('Room code copied: ' + roomCode));
+}
+
+// ─── Seek bar sync ────────────────────────────────────────
+const seekBar = document.getElementById('seek-bar');
+vid.addEventListener('timeupdate', () => {
+  if (!vid.duration) return;
+  seekBar.value = (vid.currentTime / vid.duration) * 100;
+  document.getElementById('cur-time').textContent = fmt(vid.currentTime);
+  document.getElementById('dur-time').textContent = fmt(vid.duration);
+});
+seekBar.addEventListener('input', () => {
+  vid.currentTime = (seekBar.value / 100) * vid.duration;
+});
+seekBar.addEventListener('change', () => {
+  broadcastState(!vid.paused);
+  setSyncStatus('syncing', 'Syncing position…');
+  setTimeout(() => setSyncStatus('synced', 'Synced ✓'), 600);
+});
+vid.addEventListener('play', () => {
+  updatePlayBtn(false);
+  if (!isSyncing) broadcastState(true);
+});
+vid.addEventListener('pause', () => {
+  updatePlayBtn(true);
+  if (!isSyncing) broadcastState(false);
+});
+vid.addEventListener('loadedmetadata', () => {
+  document.getElementById('dur-time').textContent = fmt(vid.duration);
+  showToast('✅ Video ready!');
+});
+
+// ─── Help overlay ─────────────────────────────────────────
+function showHelp() {
+  alert(
+`🎬 How to use a Google Drive video:
+
+1. Upload your movie to Google Drive
+2. Right-click → "Get link" → set to "Anyone with link"
+3. Copy the link (looks like: https://drive.google.com/file/d/FILEID/view)
+4. Paste it in the video URL box — the app converts it automatically!
+
+📦 Dropbox: Change the URL ending from ?dl=0 to ?raw=1
+
+🌐 Any direct .mp4 link also works!
+
+💡 TIP: Both of you must be on the same room code to sync.`
+  );
+}
+
+// ─── Heartbeat to stay "online" ───────────────────────────
+setInterval(() => {
+  if (roomRef && myName) {
+    roomRef.get('presence').get(myName).put({ online: true, ts: Date.now() });
+  }
+}, 15000);
+</script>
+</body>
+</html>

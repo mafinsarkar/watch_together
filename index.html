@@ -567,9 +567,13 @@ function enterRoom() {
     if (!url) return;
     const current = vid.src;
     if (current !== url) {
+      vid.pause();
+      vid.currentTime = 0;
+      vid.src = '';
+      vid.crossOrigin = 'anonymous';
       vid.src = url;
-      document.getElementById('video-url').value = url;
       vid.load();
+      document.getElementById('video-url').value = url;
       showToast('🎬 Video loaded by partner!');
     }
   });
@@ -639,16 +643,42 @@ function setVolume(v) {
 }
 function loadVideo() {
   let url = document.getElementById('video-url').value.trim();
+  
   // Convert Google Drive share link → direct download
   const gdMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
   if (gdMatch) {
-    url = `https://drive.google.com/uc?export=download&id=${gdMatch[1]}`;
+    const fileId = gdMatch[1];
+    // Try multiple Google Drive URL formats for better compatibility
+    url = `https://drive.google.com/uc?export=download&confirm=t&id=${fileId}`;
     document.getElementById('video-url').value = url;
     showToast('📁 Google Drive link converted!');
   }
+  
   if (!url) { showToast('Paste a video URL first'); return; }
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    showToast('❌ Invalid URL format. Use http:// or https://');
+    return;
+  }
+  
+  // Reset video element and load new source
+  vid.pause();
+  vid.currentTime = 0;
+  vid.src = '';
+  
+  // Add crossorigin attribute for CORS support
+  vid.crossOrigin = 'anonymous';
+  
+  // Set the new source
   vid.src = url;
   vid.load();
+  
+  // Add error handling
+  const errorHandler = () => {
+    showToast('❌ Video failed to load. Check URL or CORS settings.');
+    vid.removeEventListener('error', errorHandler);
+  };
+  vid.addEventListener('error', errorHandler);
+  
   // Broadcast URL so partner loads same video
   if (roomRef) roomRef.get('videoUrl').put(url);
   showToast('🎬 Video loading…');
@@ -684,6 +714,17 @@ vid.addEventListener('pause', () => {
 vid.addEventListener('loadedmetadata', () => {
   document.getElementById('dur-time').textContent = fmt(vid.duration);
   showToast('✅ Video ready!');
+});
+vid.addEventListener('error', () => {
+  const error = vid.error;
+  let msg = 'Failed to load video';
+  if (error) {
+    if (error.code === error.MEDIA_ERR_ABORTED) msg = 'Video loading aborted';
+    else if (error.code === error.MEDIA_ERR_NETWORK) msg = 'Network error — check URL and CORS';
+    else if (error.code === error.MEDIA_ERR_DECODE) msg = 'Video format not supported';
+    else if (error.code === error.MEDIA_ERR_SRC_NOT_SUPPORTED) msg = 'Video source not supported or blocked by CORS';
+  }
+  showToast(`❌ ${msg}`);
 });
 
 // ─── Help overlay ─────────────────────────────────────────
